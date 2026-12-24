@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>BankShield AI — Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">BS</span>
+            <div>
+                <h2>BankShield AI</h2>
+                <span class="brand-sub">Submission Intake</span>
+            </div>
+        </div>
+        <nav aria-label="Main navigation">
+            <a href="{{ url_for('home') }}">Home</a>
+            <a href="{{ url_for('dashboard') }}" class="active" aria-current="page">Dashboard</a>
+            <a href="{{ url_for('history') }}">Submission History</a>
+        </nav>
+    </aside>
+
+    <main class="main">
+
+        <header class="page-header">
+            <div>
+                <h1>Dashboard</h1>
+                <p class="subtitle">Submit a website, upload a screenshot, and manage stored reports</p>
+            </div>
+            <span class="status-pill status-pending">Automated checks run on submission</span>
+        </header>
+
+        <section class="stats-grid" aria-label="Dashboard statistics">
+            <div class="stat-card">
+                <span class="stat-label">Total Submissions</span>
+                <span class="stat-value" id="statTotalSubmissions">{{ stats.total_submissions }}</span>
+                <span class="stat-note">Recorded in SQLite</span>
+            </div>
+            <div class="stat-card stat-card-pending">
+                <span class="stat-label">Optional Human Review Pending</span>
+                <span class="stat-value" id="statPendingReview">{{ stats.pending_review }}</span>
+                <span class="stat-note">No automated verdict</span>
+            </div>
+            <div class="stat-card"><span class="stat-label">Automated Indicators</span><span class="stat-value">{{ stats.automated_indicators_found }}</span><span class="stat-note">Evidence matched configured checks</span></div>
+            <div class="stat-card"><span class="stat-label">No Indicators Found</span><span class="stat-value">{{ stats.automated_no_indicators }}</span><span class="stat-note">Not a safety verdict</span></div>
+            <div class="stat-card"><span class="stat-label">Limited Evidence</span><span class="stat-value">{{ stats.automated_limited_evidence }}</span><span class="stat-note">HTML not available to check</span></div>
+            <div class="stat-card"><span class="stat-label">Optional Human Review Underway</span><span class="stat-value">{{ stats.under_review }}</span><span class="stat-note">Manual follow-up only</span></div>
+            <div class="stat-card"><span class="stat-label">Optional Human Review Complete</span><span class="stat-value">{{ stats.reviewed }}</span><span class="stat-note">Manual follow-up only</span></div>
+            <div class="stat-card">
+                <span class="stat-label">Screenshots</span>
+                <span class="stat-value" id="statScreenshots">{{ stats.screenshots_uploaded }}</span>
+                <span class="stat-note">PNG / JPG validated</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Stored Files</span>
+                <span class="stat-value" id="statTotalFiles">{{ stats.total_files }}</span>
+                <span class="stat-note" id="statStorageSize">{{ stats.total_size_label }} total</span>
+            </div>
+        </section>
+
+        <section class="panel" aria-labelledby="submit-heading">
+            <h2 id="submit-heading">Submit a Website</h2>
+            <p class="panel-note">
+                Provide a website URL and/or upload a screenshot and supporting files. Attached HTML is checked automatically and the report includes evidence and limitations. A human review note is optional.
+            </p>
+
+            <div id="uploadStatus"
+                 class="status-banner{% if success_message %} is-success{% elif errors %} is-error{% else %} is-hidden{% endif %}"
+                 role="{% if errors %}alert{% else %}status{% endif %}"
+                 aria-live="polite"
+                 tabindex="-1">
+                {% if success_message %}
+                    <p class="status-title">{{ success_message }}</p>
+                {% elif errors %}
+                    <p class="status-title">Submission could not be saved</p>
+                    <ul class="status-list">
+                        {% for err in errors %}
+                            <li>{{ err }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+
+            <form id="uploadForm"
+                  action="{{ url_for('upload_files') }}"
+                  method="POST"
+                  enctype="multipart/form-data"
+                  aria-labelledby="submit-heading"
+                  data-max-request-bytes="{{ upload_limits.max_request_bytes }}"
+                  data-max-request-label="{{ upload_limits.max_request_label }}">
+
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <div class="form-row-two">
+                    <div class="field-group">
+                        <label for="submissionTitle">Submission Title</label>
+                        <input type="text"
+                               id="submissionTitle"
+                               name="submission_title"
+                               value="{{ form_values.get('submission_title', '') }}"
+                               maxlength="{{ upload_limits.max_title_length }}"
+                               placeholder="e.g., Retail Login Page Intake"
+                               aria-describedby="submissionTitle-hint{% if field_errors.get('submission_title') %} submissionTitle-error{% endif %}"
+                               aria-invalid="{% if field_errors.get('submission_title') %}true{% else %}false{% endif %}"
+                               data-error="submissionTitle-error">
+                        <span id="submissionTitle-hint" class="field-hint">Optional short label (max {{ upload_limits.max_title_length }} chars).</span>
+                        <span id="submissionTitle-error" class="field-error{% if not field_errors.get('submission_title') %} is-hidden{% endif %}">{{ field_errors.get('submission_title', '') }}</span>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="websiteUrl">Website URL</label>
+                        <input type="url"
+                               id="websiteUrl"
+                               name="website_url"
+                               value="{{ form_values.get('website_url', '') }}"
+                               placeholder="https://example.com"
+                               autocorrect="off"
+                               autocapitalize="none"
+                               spellcheck="false"
+                               aria-describedby="websiteUrl-hint{% if field_errors.get('website_url') %} websiteUrl-error{% endif %}"
+                               aria-invalid="{% if field_errors.get('website_url') %}true{% else %}false{% endif %}"
+                               data-error="websiteUrl-error">
+                        <span id="websiteUrl-hint" class="field-hint">Use an http:// or https:// URL (required if no file is selected).</span>
+                        <span id="websiteUrl-error" class="field-error{% if not field_errors.get('website_url') %} is-hidden{% endif %}">{{ field_errors.get('website_url', '') }}</span>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label for="submissionNotes">Notes</label>
+                    <textarea id="submissionNotes"
+                              name="notes"
+                              rows="2"
+                              maxlength="{{ upload_limits.max_notes_length }}"
+                              placeholder="Optional context for the reviewer (e.g., where the link was received)."
+                              aria-describedby="submissionNotes-hint{% if field_errors.get('notes') %} submissionNotes-error{% endif %}"
+                              aria-invalid="{% if field_errors.get('notes') %}true{% else %}false{% endif %}"
+                              data-error="submissionNotes-error">{{ form_values.get('notes', '') }}</textarea>
+                    <span id="submissionNotes-hint" class="field-hint">Optional reviewer notes (max {{ upload_limits.max_notes_length }} chars).</span>
+                    <span id="submissionNotes-error" class="field-error{% if not field_errors.get('notes') %} is-hidden{% endif %}">{{ field_errors.get('notes', '') }}</span>
+                </div>
+
+                <fieldset class="upload-fieldset">
+                    <legend>Screenshot &amp; Supporting Files</legend>
+                    <p class="fieldset-note">
+                        Screenshots: PNG/JPG up to {{ upload_limits.max_image_label }}. Supporting files: HTML (.html, .htm), CSS (.css), JSON (.json) up to {{ upload_limits.max_text_label }} each. Total limit: {{ upload_limits.max_request_label }}.
+                    </p>
+
+                    <div class="field-group file-card file-card-featured">
+                        <label for="screenshot">Screenshot Upload</label>
+                        <input type="file"
+                               id="screenshot"
+                               name="screenshot"
+                               accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                               data-allowed-exts=".png,.jpg,.jpeg"
+                               data-max-bytes="{{ upload_limits.max_image_bytes }}"
+                               data-max-label="{{ upload_limits.max_image_label }}"
+                               data-label="Screenshot"
+                               data-error="screenshot-error"
+                               aria-describedby="screenshot-hint{% if field_errors.get('screenshot') %} screenshot-error{% endif %}"
+                               aria-invalid="{% if field_errors.get('screenshot') %}true{% else %}false{% endif %}">
+                        <span id="screenshot-hint" class="field-hint">.png, .jpg, or .jpeg (max {{ upload_limits.max_image_label }})</span>
+                        <div class="file-meta is-hidden" id="screenshot-meta">
+                            <span class="file-meta-name" id="screenshot-name"></span>
+                            <span class="file-meta-size" id="screenshot-size"></span>
+                            <button type="button" class="btn-clear" data-clear-for="screenshot">Clear</button>
+                        </div>
+                        <span id="screenshot-error" class="field-error{% if not field_errors.get('screenshot') %} is-hidden{% endif %}">{{ field_errors.get('screenshot', '') }}</span>
+
+                        <div id="previewContainer" class="preview-container is-hidden">
+                            <div class="preview-header">
+                                <span class="preview-label">Screenshot Preview</span>
+                                <span id="previewMeta" class="preview-meta"></span>
+                            </div>
+                            <img id="preview" alt="Selected screenshot preview" class="screenshot-preview is-hidden">
+                        </div>
+                    </div>
+
+                    <div class="file-grid">
+                        <div class="field-group file-card">
+                            <label for="htmlFile">HTML File (Optional)</label>
+                            <input type="file"
+                                   id="htmlFile"
+                                   name="html_file"
+                                   accept=".html,.htm"
+                                   data-allowed-exts=".html,.htm"
+                                   data-max-bytes="{{ upload_limits.max_text_bytes }}"
+                                   data-max-label="{{ upload_limits.max_text_label }}"
+                                   data-label="HTML File"
+                                   data-error="htmlFile-error"
+                                   aria-describedby="htmlFile-hint{% if field_errors.get('html_file') %} htmlFile-error{% endif %}"
+                                   aria-invalid="{% if field_errors.get('html_file') %}true{% else %}false{% endif %}">
+                            <span id="htmlFile-hint" class="field-hint">.html or .htm (max {{ upload_limits.max_text_label }})</span>
+                            <div class="file-meta is-hidden" id="htmlFile-meta">
+                                <span class="file-meta-name" id="htmlFile-name"></span>
+                                <span class="file-meta-size" id="htmlFile-size"></span>
+                                <button type="button" class="btn-clear" data-clear-for="htmlFile">Clear</button>
+                            </div>
+                            <span id="htmlFile-error" class="field-error{% if not field_errors.get('html_file') %} is-hidden{% endif %}">{{ field_errors.get('html_file', '') }}</span>
+                        </div>
+
+                        <div class="field-group file-card">
+                            <label for="cssFile">CSS File (Optional)</label>
+                            <input type="file"
+                                   id="cssFile"
+                                   name="css_file"
+                                   accept=".css"
+                                   data-allowed-exts=".css"
+                                   data-max-bytes="{{ upload_limits.max_text_bytes }}"
+                                   data-max-label="{{ upload_limits.max_text_label }}"
+                                   data-label="CSS File"
+                                   data-error="cssFile-error"
+                                   aria-describedby="cssFile-hint{% if field_errors.get('css_file') %} cssFile-error{% endif %}"
+                                   aria-invalid="{% if field_errors.get('css_file') %}true{% else %}false{% endif %}">
+                            <span id="cssFile-hint" class="field-hint">.css (max {{ upload_limits.max_text_label }})</span>
+                            <div class="file-meta is-hidden" id="cssFile-meta">
+                                <span class="file-meta-name" id="cssFile-name"></span>
+                                <span class="file-meta-size" id="cssFile-size"></span>
+                                <button type="button" class="btn-clear" data-clear-for="cssFile">Clear</button>
+                            </div>
+                            <span id="cssFile-error" class="field-error{% if not field_errors.get('css_file') %} is-hidden{% endif %}">{{ field_errors.get('css_file', '') }}</span>
+                        </div>
+
+                        <div class="field-group file-card">
+                            <label for="metadataFile">Metadata JSON (Optional)</label>
+                            <input type="file"
+                                   id="metadataFile"
+                                   name="metadata_file"
+                                   accept=".json"
+                                   data-allowed-exts=".json"
+                                   data-max-bytes="{{ upload_limits.max_text_bytes }}"
+                                   data-max-label="{{ upload_limits.max_text_label }}"
+                                   data-label="Metadata JSON"
+                                   data-error="metadataFile-error"
+                                   aria-describedby="metadataFile-hint{% if field_errors.get('metadata_file') %} metadataFile-error{% endif %}"
+                                   aria-invalid="{% if field_errors.get('metadata_file') %}true{% else %}false{% endif %}">
+                            <span id="metadataFile-hint" class="field-hint">Valid .json (max {{ upload_limits.max_text_label }})</span>
+                            <div class="file-meta is-hidden" id="metadataFile-meta">
+                                <span class="file-meta-name" id="metadataFile-name"></span>
+                                <span class="file-meta-size" id="metadataFile-size"></span>
+                                <button type="button" class="btn-clear" data-clear-for="metadataFile">Clear</button>
+                            </div>
+                            <span id="metadataFile-error" class="field-error{% if not field_errors.get('metadata_file') %} is-hidden{% endif %}">{{ field_errors.get('metadata_file', '') }}</span>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <div class="form-actions">
+                    <button type="submit" id="uploadBtn" class="btn-primary">Submit for Review</button>
+                    <button type="reset" id="resetBtn" class="btn-secondary">Reset Form</button>
+                    <span id="selectedSummary" class="selected-summary">No files selected yet.</span>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel" aria-labelledby="uploads-heading">
+            <div class="panel-header">
+                <h2 id="uploads-heading">Recent Submissions &amp; Reports</h2>
+                <a href="{{ url_for('history') }}" class="btn-link">Full History</a>
+            </div>
+            <p class="panel-note">
+                Files are stored safely in <code>uploads/</code> and indexed in SQLite. Uploaded HTML, CSS, and JSON files are never executed.
+            </p>
+
+            <div id="uploadedFilesContainer">
+                {% if recent_batches %}
+                    {% for batch in recent_batches %}
+                        <article class="batch-card" data-batch-id="{{ batch.id }}">
+                            <header class="batch-header">
+                                <div class="batch-title-group">
+                                    <div class="title-with-badge">
+                                        <h3 class="batch-title">{{ batch.submission_title }}</h3>
+                                        <span class="status-pill status-pending">{{ batch.review_status }}</span>
+                                        {% if batch.automated_review %}<span class="status-pill status-{{ batch.automated_review.status|lower|replace(' ', '-') }}">{{ batch.automated_review.status }}</span>{% endif %}
+                                    </div>
+                                    <span class="batch-meta">ID: {{ batch.short_id }} &bull; {{ batch.created_label }} &bull; {{ batch.file_count }} file(s) &bull; {{ batch.total_size_label }}</span>
+                                    {% if batch.website_url %}
+                                        <span class="batch-url">URL: {{ batch.website_url }}</span>
+                                    {% endif %}
+                                    {% if batch.notes %}
+                                        <span class="batch-notes">Notes: {{ batch.notes }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="file-actions">
+                                    <a href="{{ batch.report_url }}" class="btn-link">View Report</a>
+                                    <a href="{{ batch.report_download_json_url }}" class="btn-link">JSON</a>
+                                    <a href="{{ batch.report_download_txt_url }}" class="btn-link">TXT</a>
+                                    <form action="{{ batch.delete_url }}" method="POST" class="inline-form delete-batch-form" data-batch-id="{{ batch.id }}">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                        <input type="hidden" name="next" value="dashboard">
+                                        <button type="submit" class="btn-danger-outline">Delete</button>
+                                    </form>
+                                </div>
+                            </header>
+
+                            {% if batch.files %}
+                                <ul class="file-list">
+                                    {% for file in batch.files %}
+                                        <li class="file-row" data-file-id="{{ file.id }}">
+                                            <div class="file-info">
+                                                <span class="type-pill type-{{ file.category }}">{{ file.category|upper }}</span>
+                                                <span class="file-original">{{ file.original_filename }}</span>
+                                                <span class="file-details">
+                                                    {{ file.size_label }}
+                                                    {% if file.width and file.height %}
+                                                        &bull; {{ file.width }}&times;{{ file.height }} px
+                                                    {% endif %}
+                                                    &bull; SHA-256: {{ file.sha256_short }}
+                                                </span>
+                                            </div>
+                                            <div class="file-actions">
+                                                <a href="{{ file.download_url }}" class="btn-link btn-compact">Download File</a>
+                                                <form action="{{ file.delete_url }}" method="POST" class="inline-form delete-file-form" data-file-id="{{ file.id }}">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                                    <input type="hidden" name="next" value="dashboard">
+                                                    <button type="submit" class="btn-danger btn-compact">Remove</button>
+                                                </form>
+                                            </div>
+                                            {% if file.is_image %}
+                                                <div class="saved-preview">
+                                                    <img src="{{ file.preview_url }}" alt="Uploaded screenshot {{ file.original_filename }}" class="saved-screenshot-img" loading="lazy">
+                                                </div>
+                                            {% endif %}
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <p class="batch-empty">URL-only submission (no files uploaded). Status: {{ batch.review_status }}.</p>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                {% else %}
+                    <p id="emptyUploadsMessage" class="empty-state">No submissions yet. Submit a website URL or screenshot above to create a report.</p>
+                {% endif %}
+            </div>
+        </section>
+
+    </main>
+
+    <div id="liveAnnouncer" class="visually-hidden" aria-live="polite"></div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>

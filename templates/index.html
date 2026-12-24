@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>BankShield AI — Home</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">BS</span>
+            <div>
+                <h2>BankShield AI</h2>
+                <span class="brand-sub">Submission Intake</span>
+            </div>
+        </div>
+        <nav aria-label="Main navigation">
+            <a href="{{ url_for('home') }}" class="active" aria-current="page">Home</a>
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('history') }}">Submission History</a>
+        </nav>
+    </aside>
+
+    <main class="main">
+
+        <section class="hero-panel" aria-labelledby="home-heading">
+            <span class="hero-eyebrow">Banking Security Workspace</span>
+            <h1 id="home-heading">BankShield AI</h1>
+            <p class="hero-text">
+                Submit a website URL and supporting files. BankShield automatically checks attached HTML and reports evidence without fetching the website or generating a safety score.
+            </p>
+            <div class="hero-actions">
+                <a href="{{ url_for('dashboard') }}" class="btn-primary btn-link-primary">Open Dashboard &amp; Submit</a>
+                <a href="{{ url_for('history') }}" class="btn-secondary btn-link-secondary">View Submission History</a>
+            </div>
+        </section>
+
+        <section class="stats-grid" aria-label="Dashboard statistics">
+            <div class="stat-card">
+                <span class="stat-label">Total Submissions</span>
+                <span class="stat-value">{{ stats.total_submissions }}</span>
+                <span class="stat-note">Stored in SQLite</span>
+            </div>
+            <div class="stat-card stat-card-pending">
+                <span class="stat-label">Automated Indicators</span>
+                <span class="stat-value">{{ stats.automated_indicators_found }}</span>
+                <span class="stat-note">Evidence matched configured checks</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">No Indicators Found</span>
+                <span class="stat-value">{{ stats.automated_no_indicators }}</span>
+                <span class="stat-note">Not a safety verdict</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Limited Evidence</span>
+                <span class="stat-value">{{ stats.automated_limited_evidence }}</span>
+                <span class="stat-note">HTML unavailable to check</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Optional Human Review Pending</span>
+                <span class="stat-value">{{ stats.pending_review }}</span>
+                <span class="stat-note">Automation runs without this step</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Screenshots Uploaded</span>
+                <span class="stat-value">{{ stats.screenshots_uploaded }}</span>
+                <span class="stat-note">Validated PNG / JPG</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Reports Stored</span>
+                <span class="stat-value">{{ stats.reports_stored }}</span>
+                <span class="stat-note">{{ stats.total_files }} file(s) &bull; {{ stats.total_size_label }}</span>
+            </div>
+        </section>
+
+        <section class="panel" aria-labelledby="recent-heading">
+            <div class="panel-header">
+                <h2 id="recent-heading">Recent Submissions</h2>
+                <a href="{{ url_for('history') }}" class="btn-link">View All</a>
+            </div>
+
+            {% if recent_submissions %}
+                <div tabindex="0" role="region" aria-label="Recent website submissions" class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Submission</th>
+                                <th>Website URL</th>
+                                <th>Files</th>
+                                <th>Status</th>
+                                <th>Submitted</th>
+                                <th>Report</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in recent_submissions %}
+                                <tr>
+                                    <th>{{ item.submission_title }}</th>
+                                    <td class="cell-url">{{ item.website_url or 'Files only' }}</td>
+                                    <td>{{ item.file_count }}{% if item.has_screenshot %} (incl. screenshot){% endif %}</td>
+                                    <td><span class="status-pill status-{{ item.automated_review.status|lower|replace(' ', '-') if item.automated_review else 'pending' }}">{{ item.automated_review.status if item.automated_review else 'Analysis unavailable' }}</span><span class="table-sub">Human review: {{ item.review_status }}</span></td>
+                                    <td class="cell-nowrap">{{ item.created_label }}</td>
+                                    <td class="cell-nowrap">
+                                        <a href="{{ item.report_url }}" class="btn-link btn-compact">View Report</a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="empty-state">No submissions recorded yet. Go to the Dashboard to submit a website and screenshot.</p>
+            {% endif %}
+        </section>
+
+        <section class="info-grid" aria-label="Workspace workflow">
+            <article class="panel compact-panel">
+                <h2>1. Submit Details</h2>
+                <p>Enter a website URL, optional label/notes, a PNG or JPG screenshot, and optional HTML, CSS, or JSON attachments.</p>
+            </article>
+            <article class="panel compact-panel">
+                <h2>2. Secure Storage</h2>
+                <p>Uploads are validated for type, size, and integrity. Files are stored inertly and are never executed in the browser.</p>
+            </article>
+            <article class="panel compact-panel">
+                <h2>3. Automated Checks</h2>
+                <p>Submitted HTML is checked for insecure or cross-origin form destinations and third-party scripts. Reports show evidence and analysis limits.</p>
+            </article>
+        </section>
+
+    </main>
+
+</body>
+</html>

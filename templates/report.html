@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{{ report.submission_title }} — BankShield AI Report</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <aside class="sidebar no-print">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">BS</span>
+            <div>
+                <h2>BankShield AI</h2>
+                <span class="brand-sub">Submission Intake</span>
+            </div>
+        </div>
+        <nav aria-label="Main navigation">
+            <a href="{{ url_for('home') }}">Home</a>
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('history') }}">Submission History</a>
+        </nav>
+    </aside>
+
+    <main class="main report-main">
+
+        <header class="page-header">
+            <div>
+                <span class="hero-eyebrow">Submission Report</span>
+                <h1>{{ report.submission_title }}</h1>
+                <p class="subtitle">Report ID: {{ report.report_id[:12] }} &bull; Submitted {{ report.submitted_label }}</p>
+            </div>
+            <span class="status-pill status-{{ report.automated_review.status|lower|replace(' ', '-') }} status-pill-lg">{{ report.automated_review.status }}</span>
+        </header>
+
+        <div class="report-toolbar no-print">
+            <a href="{{ submission.report_download_json_url }}" class="btn-primary btn-link-primary">Download JSON Report</a>
+            <a href="{{ submission.report_download_txt_url }}" class="btn-secondary btn-link-secondary">Download Text Report</a>
+            <button type="button" class="btn-secondary" data-print-report>Print Report</button>
+            <form action="{{ submission.delete_url }}" method="POST" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="history">
+                <button type="submit" class="btn-danger-outline">Delete Submission</button>
+            </form>
+        </div>
+
+        <section class="panel automated-review-panel" aria-labelledby="automated-review-heading">
+            <div class="automated-review-header"><div><h2 id="automated-review-heading">Automated Review</h2><p>{{ report.automated_review.summary }}</p><span class="field-hint">Analyzed {{ report.automated_review.analyzed_at }}</span></div>
+                <span class="status-pill status-{{ report.automated_review.status|lower|replace(' ', '-') }}">{{ report.automated_review.status }}</span>
+            </div>
+            {% if report.automated_review.findings %}
+                <ul class="automated-findings">
+                    {% for finding in report.automated_review.findings %}
+                        <li><span class="finding-severity finding-{{ finding.severity }}">{{ finding.severity|upper }}</span><strong>{{ finding.title }}</strong><p>{{ finding.evidence }}</p><span class="field-hint">Source: {{ finding.source }}</span></li>
+                    {% endfor %}
+                </ul>
+            {% else %}<p class="empty-state">No indicators were found by the configured checks.</p>{% endif %}
+            <details class="analysis-limitations"><summary>What these checks do not cover</summary>
+                <ul>{% for limitation in report.automated_review.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>
+            </details>
+        </section>
+
+        {% if request.args.get('review_saved') %}<div class="status-banner is-success" role="status"><p class="status-title">Review saved successfully.</p></div>{% endif %}
+        <details class="panel review-panel" aria-labelledby="review-heading">
+            <summary><h2 id="review-heading">Optional Human Review</h2></summary>
+            <p class="panel-note">Add a reviewer note or workflow status if a person has also reviewed the submission.</p>
+            <form action="{{ url_for('save_review', batch_id=report.submission_id) }}" method="POST" class="review-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="form-row-two">
+                    <div class="field-group"><label for="reviewStatus">Review Status</label>
+                        <select id="reviewStatus" name="review_status" required>
+                            {% for status in ['Pending review', 'Under review', 'Reviewed'] %}<option value="{{ status }}" {% if report.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="field-group"><label for="reviewerName">Reviewer Name</label><input id="reviewerName" name="reviewer_name" maxlength="120" value="{{ report.reviewer_name or '' }}" placeholder="Name of reviewer"></div>
+                </div>
+                <div class="field-group"><label for="reviewNotes">Review Notes</label><textarea id="reviewNotes" name="review_notes" maxlength="4000" rows="4" placeholder="Add manual review notes">{{ report.review_notes or '' }}</textarea></div>
+                <p class="field-hint">Last saved: {{ report.reviewed_at or 'Not reviewed yet' }}</p>
+                <button type="submit" class="btn-primary">Save Review</button>
+            </form>
+        </details>
+
+        <section class="panel" aria-labelledby="meta-heading">
+            <h2 id="meta-heading">Submission Details</h2>
+            <dl class="report-meta-grid">
+                <div>
+                    <dt>Submission ID</dt>
+                    <dd><code>{{ report.submission_id }}</code></dd>
+                </div>
+                <div>
+                    <dt>Human Review Status</dt>
+                    <dd><span class="status-pill status-{{ report.status|lower|replace(' ', '-') }}">{{ report.status }}</span></dd>
+                </div>
+                <div><dt>Reviewer</dt><dd>{{ report.reviewer_name or 'Not assigned' }}</dd></div>
+                <div><dt>Review Timestamp</dt><dd>{{ report.reviewed_at or 'Not reviewed' }}</dd></div>
+                <div><dt>Review Notes</dt><dd>{{ report.review_notes or 'None' }}</dd>
+                </div>
+                <div>
+                    <dt>Website URL</dt>
+                    <dd class="cell-url">{{ report.website_url or 'Not provided' }}</dd>
+                </div>
+                <div>
+                    <dt>Submitted At</dt>
+                    <dd>{{ report.submitted_label }}</dd>
+                </div>
+                <div>
+                    <dt>Attached Files</dt>
+                    <dd>{{ report.file_count }} file(s) ({{ report.total_size_label }})</dd>
+                </div>
+                <div>
+                    <dt>Screenshots</dt>
+                    <dd>{{ report.screenshot_count }}</dd>
+                </div>
+            </dl>
+
+            {% if report.notes %}
+                <div class="report-notes-box">
+                    <h3>Submission Notes</h3>
+                    <p>{{ report.notes }}</p>
+                </div>
+            {% endif %}
+        </section>
+
+        {% if submission.screenshot_preview_url %}
+            <section class="panel" aria-labelledby="shot-heading">
+                <h2 id="shot-heading">Submitted Screenshot</h2>
+                <figure class="report-screenshot-frame">
+                    <img src="{{ submission.screenshot_preview_url }}" alt="Submitted screenshot for {{ report.submission_title }}" class="report-screenshot-img">
+                </figure>
+            </section>
+        {% endif %}
+
+        <section class="panel" aria-labelledby="files-heading">
+            <h2 id="files-heading">Attached Files</h2>
+            {% if submission.files %}
+                <div tabindex="0" role="region" aria-label="Attached submission files" class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Filename</th>
+                                <th>Type</th>
+                                <th>Size</th>
+                                <th>Dimensions</th>
+                                <th>SHA-256</th>
+                                <th class="no-print">Download</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for file in submission.files %}
+                                <tr>
+                                    <th>{{ file.original_filename }}</th>
+                                    <td><span class="type-pill type-{{ file.category }}">{{ file.category|upper }}</span></td>
+                                    <td class="cell-nowrap">{{ file.size_label }}</td>
+                                    <td class="cell-nowrap">
+                                        {% if file.width and file.height %}
+                                            {{ file.width }}&times;{{ file.height }} px
+                                        {% else %}
+                                            &mdash;
+                                        {% endif %}
+                                    </td>
+                                    <td><code class="hash-code">{{ file.sha256_short }}</code></td>
+                                    <td class="no-print">
+                                        <a href="{{ file.download_url }}" class="btn-link btn-compact">Download</a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="field-hint report-security-note">
+                    Uploaded HTML, CSS, and JSON files are served strictly as inert downloads and are never rendered or executed.
+                </p>
+            {% else %}
+                <p class="empty-state">No files attached (URL-only submission).</p>
+            {% endif %}
+        </section>
+
+        <div class="report-footer-links no-print">
+            <a href="{{ url_for('history') }}" class="btn-link">Back to Submission History</a>
+            <a href="{{ url_for('dashboard') }}" class="btn-link">Back to Dashboard</a>
+        </div>
+
+    </main>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>
