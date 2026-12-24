@@ -42,9 +42,6 @@ At a conceptual level, the workflow has four stages:
 
 The intended detection component evaluates the submitted page on its own rather than measuring its resemblance to a stored image of a genuine bank website.
 
-**Implementation details:** `<describe the implemented assessment method, model if applicable, supported inputs, and how findings are produced>`
-
-**Current implementation status:** `<state which automated checks are implemented and which remain planned>`
 
 ## Features
 
@@ -121,9 +118,6 @@ Replace this example with an actual report from the application once the output 
 
 Run the automated test suite:
 
-```bash
-<test-command>
-```
 
 The test suite should cover:
 
@@ -134,7 +128,6 @@ The test suite should cover:
 - Dashboard statistics
 - Error handling
 
-**Detection evaluation:** `<describe the evaluation dataset, test methodology, and measured results, if available>`
 
 ## Limitations
 
