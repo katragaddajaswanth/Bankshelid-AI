@@ -58,42 +58,6 @@ The intended detection component evaluates the submitted page on its own rather 
 - JSON and text report downloads
 - Printable reports
 
-## Installation
-
-### Prerequisites
-
-- `<your-language>` — version `<version>`
-- `<package-manager>`
-- Git
-
-### 1. Clone the repository
-
-```bash
-git clone <repository-url>
-cd <repository-directory>
-```
-
-### 2. Install dependencies
-
-```bash
-<dependency-install-command>
-```
-
-### 3. Configure the application
-
-```bash
-<configuration-command>
-```
-
-Refer to `<configuration-file>` for required settings.
-
-### 4. Start the application
-
-```bash
-<start-command>
-```
-
-Open `<local-application-url>` in your browser.
 
 ## Usage
 
